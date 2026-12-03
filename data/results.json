@@ -1121,6 +1121,19 @@
    "state": "applied",
    "winner": "home"
   },
+  "47ea1824-5b47-4107-82fd-7784339b235c": {
+   "awayMp": "f1a73965-2f7e-40a9-827a-bdabd220e220",
+   "awayScore": 88,
+   "date": "2026-12-02",
+   "forfeit": false,
+   "gameId": "wi26-0293",
+   "homeMp": "67dc9065-1a64-4a07-927c-d9a89815f89a",
+   "homeScore": 49,
+   "neutral": null,
+   "source": "scores-page",
+   "state": "applied",
+   "winner": "away"
+  },
   "48bba7a6-85f2-41fb-a2bf-0f43a18e30e8": {
    "awayMp": "a5b7b624-8513-4497-9398-36c22f000823",
    "awayScore": 79,
