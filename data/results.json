@@ -4806,6 +4806,21 @@
    "state": "applied",
    "winner": "home"
   },
+  "62f39f2f-9fce-4f8d-9f00-c021e5b47a4a": {
+   "awayMp": "50e8ba2b-b777-408d-bc73-f9e209a7dc87",
+   "awayScore": 71,
+   "date": "2026-12-19",
+   "forfeit": false,
+   "gameId": "wi26-x173",
+   "gameType": "non-conference",
+   "homeMp": "8dda82a1-256f-4993-b65a-402fb52a21cf",
+   "homeScore": 76,
+   "neutral": false,
+   "source": "scores-page",
+   "state": "applied",
+   "verified": true,
+   "winner": "home"
+  },
   "63150f44-a6d9-470d-8085-69db808886fe": {
    "awayMp": "ebf54e90-427e-4418-bc1d-cb87fee74d85",
    "awayScore": 69,
