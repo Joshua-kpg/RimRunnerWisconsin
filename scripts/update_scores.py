@@ -341,11 +341,59 @@ def collect(site, ledger, args, http):
         log(f"fallback: {len(got)} finals from team pages")
     return [f for f in finals if f["date"] in dset]
 
+# 2026-12-29 re-pull: former MaxPreps co-op/host ids -> current team ids.
+LEGACY_MP = {
+    "35ad66fd-5f67-4ec3-abce-17c88684dfc2": "8a323cc4-1fd2-4c66-8273-0ebfc883adbf",
+    "bd6095e3-d762-4b10-906d-9d2dbe8d806b": "ef8ceb2e-46b1-45c6-bf5e-513c4ea24b90",
+    "d64ec6ae-4997-45a9-9827-f26b62a27ebe": "b9897d64-df5d-4e25-9693-bc670437653c",
+    "96dcce09-4d01-41dc-9fe1-ead39e489579": "b9897d64-df5d-4e25-9693-bc670437653c"
+}
+LEGACY_CONTEST_MP = {
+    "64affc3e-d40a-461d-ba5b-e1ba1a3ea459": {
+        "from": "3e38413f-9633-42c9-9901-ca6293e317cd",
+        "to": "446b935e-fd80-4f8d-bb50-e25e1d3a16da"
+    },
+    "d2d54a1f-543f-4aad-a7f7-a19bc88b351c": {
+        "from": "3e38413f-9633-42c9-9901-ca6293e317cd",
+        "to": "dfd5fe3d-4fc3-4d6b-942e-b0dfe95c8c1d"
+    },
+    "da129dcd-1c08-4fac-87a8-cd85c919c8be": {
+        "from": "3e38413f-9633-42c9-9901-ca6293e317cd",
+        "to": "446b935e-fd80-4f8d-bb50-e25e1d3a16da"
+    },
+    "39164c7f-2e5a-4ff8-9fcf-52b375e5f488": {
+        "from": "3e38413f-9633-42c9-9901-ca6293e317cd",
+        "to": "446b935e-fd80-4f8d-bb50-e25e1d3a16da"
+    },
+    "fa13388d-da62-4685-a3c5-1e3fae4c24cd": {
+        "from": "3e38413f-9633-42c9-9901-ca6293e317cd",
+        "to": "dfd5fe3d-4fc3-4d6b-942e-b0dfe95c8c1d"
+    },
+    "7e0c91a8-2782-4d37-a2d1-53e4c52115fe": {
+        "from": "3e38413f-9633-42c9-9901-ca6293e317cd",
+        "to": "446b935e-fd80-4f8d-bb50-e25e1d3a16da"
+    }
+}
+
+def normalize_mp(site, mp, cid):
+    a = LEGACY_CONTEST_MP.get(cid)
+    if a and a["from"] == mp and a["to"] in site.mp2slug:
+        return a["to"]
+    to = LEGACY_MP.get(mp)
+    return to if to and to in site.mp2slug else mp
+
 def merge(site, ledger, finals):
     """Add new / corrected finals to the ledger. Returns counts."""
     L = ledger["finals"]; c = {"new": 0, "corrected": 0, "dup": 0, "unlisted": 0, "ignored": 0}
     pairdate = {(frozenset((e["homeMp"], e["awayMp"])), e["date"]): k for k, e in L.items()}
     for f in finals:
+        f = dict(f)
+        f["homeMp"] = normalize_mp(site, f["homeMp"], f["contestId"])
+        f["awayMp"] = normalize_mp(site, f["awayMp"], f["contestId"])
+        # Retired co-op id with no known attribution: don't overwrite an existing result.
+        previous = L.get(f["contestId"])
+        if previous and previous.get("gameId") and (f["homeMp"] == "3e38413f-9633-42c9-9901-ca6293e317cd" or f["awayMp"] == "3e38413f-9633-42c9-9901-ca6293e317cd"):
+            continue
         lh, la = f["homeMp"] in site.mp2slug, f["awayMp"] in site.mp2slug
         if not lh and not la:
             continue
@@ -405,7 +453,7 @@ def verify_new(site, ledger, http, args, budget):
             else:
                 log(f"  new game {cid} not final on team page yet ({why}); stays pending")
             continue
-        e.update({"homeMp": f["homeMp"], "awayMp": f["awayMp"], "homeScore": f["homeScore"], "awayScore": f["awayScore"],
+        e.update({"homeMp": normalize_mp(site, f["homeMp"], x["contestId"]), "awayMp": normalize_mp(site, f["awayMp"], x["contestId"]), "homeScore": f["homeScore"], "awayScore": f["awayScore"],
                   "winner": f["winner"], "forfeit": f["forfeit"], "neutral": f["neutral"], "gameType": f["gameType"], "verified": True})
     return used
 
@@ -416,7 +464,7 @@ def find_game(site, e, cid, claimed):
     same = [g for g in site.games if {g["homeId"], g["awayId"]} == pair and g["date"] == e["date"] and free(g)]
     if same:
         return same[0], "pair+date"
-    byc = [g for g in site.games if g.get("maxprepsContestId") == cid and free(g)]
+    byc = [g for g in site.games if g.get("maxprepsContestId") == cid and free(g) and {g["homeId"], g["awayId"]} == pair]
     if byc:
         return byc[0], "contest-id (rescheduled)"
     d0 = dt.date.fromisoformat(e["date"])
@@ -445,7 +493,8 @@ def apply(site, ledger):
                     log(f"  rescheduled: {g['id']} {g['awayId']} @ {g['homeId']} {g['date']} -> {e['date']} ({how})")
                     stats["rescheduled"] += 1
             elif e.get("verified"):
-                n = 1 + sum(1 for x in site.games if x["id"].startswith(prefix + "x"))
+                n = 1 + max([0] + [int(x["id"][len(prefix) + 1:]) for x in site.games
+                                  if x["id"].startswith(prefix + "x") and x["id"][len(prefix) + 1:].isdigit()])
                 hs, as_ = site.mp2slug[e["homeMp"]], site.mp2slug[e["awayMp"]]
                 g = {"id": f"{prefix}x{n:03d}", "date": e["date"], "homeId": hs, "awayId": as_, "homeScore": None,
                      "awayScore": None, "status": "scheduled", "predictedHome": 0, "predictedAway": 0, "homeWinPct": 0.5,
